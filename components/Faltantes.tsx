@@ -5,8 +5,8 @@ import { Anillo } from './Graficos';
 import { usd } from '@/lib/formato';
 
 export default function Faltantes() {
-  const { rubros, presupuesto, gastos, fx } = useDatos();
-  const tc = fx.length ? fx[fx.length - 1].tc : 0;
+  const { rubros, presupuesto, gastos, tcRef } = useDatos();
+  const tc = tcRef;
   const activos = rubros.filter((r) => r.activo);
 
   type Caja = {

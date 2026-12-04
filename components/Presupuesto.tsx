@@ -10,9 +10,9 @@ import { ars, usd } from '@/lib/formato';
 const ESTADOS = ['Estimado', 'Cotizado', 'Cerrado'] as const;
 
 export default function Presupuesto() {
-  const { rubros, config, presupuesto, fx, recargar } = useDatos();
+  const { rubros, config, presupuesto, tcRef, recargar } = useDatos();
   const avisar = useAviso();
-  const tc = fx.length ? fx[fx.length - 1].tc : 0;
+  const tc = tcRef;
 
   const [rubroId, setRubroId] = useState('');
   const [tipo, setTipo] = useState(config.tipos[0] || 'Materiales');

@@ -81,11 +81,11 @@ type Cuenta = {
 };
 
 export default function Cuentas() {
-  const { gastos, rubros, presupuesto, cuotas, fx, config, recargar } = useDatos();
+  const { gastos, rubros, presupuesto, cuotas, tcRef, config, recargar } = useDatos();
   const avisar = useAviso();
   const [modo, setModo] = useState<Modo>('proveedor');
   const [abierta, setAbierta] = useState<string | null>(null);
-  const tc = fx.length ? fx[fx.length - 1].tc : 0;
+  const tc = tcRef;
 
   const cuentas = useMemo<Cuenta[]>(() => {
     const mapa = new Map<string, Cuenta>();

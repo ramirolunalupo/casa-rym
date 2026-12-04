@@ -19,6 +19,14 @@ export type Fx = {
   nota: string | null;
 };
 
+/** Serie de referencia: operaciones de la cuenta Obra + cotizaciones a mano. */
+export type Cotizacion = {
+  fecha: string;
+  tc: number;
+  origen: 'luca' | 'manual';
+  detalle: string | null;
+};
+
 export type Gasto = {
   id: number;
   fecha: string;

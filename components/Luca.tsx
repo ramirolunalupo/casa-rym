@@ -17,6 +17,7 @@ export default function Luca() {
   const [importando, setImportando] = useState(false);
   const [masRubro, setMasRubro] = useState('');
   const [masTipo, setMasTipo] = useState('');
+  const [masTc, setMasTc] = useState('');
 
   const buscar = useCallback(async () => {
     setBuscando(true);
@@ -50,7 +51,11 @@ export default function Luca() {
     })));
 
   const aplicarMasivo = () => {
-    if (!masRubro && !masTipo) { avisar('Elegí un rubro o un tipo.', true); return; }
+    const tcNuevo = Number(masTc) || 0;
+    if (!masRubro && !masTipo && !tcNuevo) {
+      avisar('Elegí un rubro, un tipo o escribí un cambio.', true);
+      return;
+    }
     let n = 0;
     setItems((prev) => prev && prev.map((x) => {
       if (!x.sel) return x;
@@ -59,12 +64,14 @@ export default function Luca() {
         ...x,
         rubro_id: masRubro ? Number(masRubro) : x.rubro_id,
         tipo: masTipo || x.tipo,
+        tc: tcNuevo || x.tc,
+        fx_op: tcNuevo ? null : x.fx_op,
       };
     }));
     avisar(`${n} movimientos actualizados`);
   };
 
-  const listos = (items || []).filter((x) => x.sel && x.rubro_id);
+  const listos = (items || []).filter((x) => x.sel && x.rubro_id && x.tc);
   const totalListos = listos.reduce(
     (a, x) => a + (x.moneda === 'USD' ? x.monto : x.tc ? x.monto / x.tc : 0), 0);
 
@@ -164,6 +171,12 @@ export default function Luca() {
                 {config.tipos.map((t) => <option key={t}>{t}</option>)}
               </select>
             </div>
+            <div style={{ flex: '0 0 110px' }}>
+              <input
+                type="number" step="0.01" value={masTc} placeholder="cambio"
+                onChange={(e) => setMasTc(e.target.value)}
+              />
+            </div>
           </div>
           <button className="btn sec" style={{ marginTop: 8 }} onClick={aplicarMasivo}>
             Aplicar a los seleccionados
@@ -206,24 +219,44 @@ export default function Luca() {
                   <select value={m.tipo || 'Otros'} onChange={(e) => cambiar(i, { tipo: e.target.value })}>
                     {config.tipos.map((t) => <option key={t}>{t}</option>)}
                   </select>
+                </div>
+                <div className="mov-sel">
                   <select
                     value={m.fx_op || ''}
                     onChange={(e) => {
                       const op = fx.find((f) => f.id_operacion === e.target.value);
                       cambiar(i, { fx_op: op?.id_operacion ?? null, tc: op?.tc ?? m.tc });
                     }}
-                    title="Operación de cambio"
+                    title="De qué operación de cambio sale la tasa"
                   >
+                    <option value="">— cambio a mano —</option>
                     {fx.map((f) => (
                       <option key={f.id_operacion} value={f.id_operacion}>
-                        {fechaCorta(f.fecha)} · {f.tc}
+                        {fechaCorta(f.fecha)} · {Math.round(f.tc)}
                       </option>
                     ))}
                   </select>
+                  <input
+                    type="number" step="0.01" inputMode="decimal"
+                    className="mov-tc"
+                    value={m.tc ?? ''}
+                    placeholder="cambio"
+                    title="Cambio de este pago"
+                    onChange={(e) => cambiar(i, {
+                      tc: e.target.value ? Number(e.target.value) : null,
+                      fx_op: null,
+                    })}
+                  />
                 </div>
               </div>
             ))}
           </div>
+
+          {items.some((x) => x.sel && x.rubro_id && !x.tc) && (
+            <div className="hint" style={{ color: 'var(--rojo)' }}>
+              Hay seleccionados sin cambio. Cargales uno para poder importarlos.
+            </div>
+          )}
 
           <button className="btn" onClick={importar} disabled={!listos.length || importando}>
             {importando

@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
-  CONFIG_DEFAULT, Config, Cuota, Fx, Gasto, LineaPresupuesto, Regla, Rubro,
+  CONFIG_DEFAULT, Config, Cotizacion, Cuota, Fx, Gasto, LineaPresupuesto, Regla, Rubro,
 } from '@/lib/tipos';
 
 type Estado = {
@@ -15,6 +15,11 @@ type Estado = {
   presupuesto: LineaPresupuesto[];
   cuotas: Cuota[];
   fx: Fx[];
+  cotizaciones: Cotizacion[];
+  /** Cambio con el que se valúa todo lo que todavía no se pagó. */
+  tcRef: number;
+  /** Cambio vigente a una fecha: la última cotización anterior o igual. */
+  tcDe: (fecha: string) => number;
   recargar: () => Promise<void>;
 };
 
@@ -35,9 +40,10 @@ export function ProveedorDatos({ children }: { children: React.ReactNode }) {
   const [presupuesto, setPresupuesto] = useState<LineaPresupuesto[]>([]);
   const [cuotas, setCuotas] = useState<Cuota[]>([]);
   const [fx, setFx] = useState<Fx[]>([]);
+  const [cotizaciones, setCotizaciones] = useState<Cotizacion[]>([]);
 
   const recargar = useCallback(async () => {
-    const [cfg, rub, reg, gas, pre, cuo, fxs] = await Promise.all([
+    const [cfg, rub, reg, gas, pre, cuo, fxs, cot] = await Promise.all([
       supabase.from('obra_config').select('key,value'),
       supabase.from('obra_rubros').select('*').order('orden').order('nombre'),
       supabase.from('obra_reglas').select('*'),
@@ -45,6 +51,7 @@ export function ProveedorDatos({ children }: { children: React.ReactNode }) {
       supabase.from('obra_presupuesto').select('*'),
       supabase.from('obra_cuotas').select('*').order('vencimiento'),
       supabase.from('obra_fx').select('*').order('fecha'),
+      supabase.from('obra_v_tc').select('*').order('fecha'),
     ]);
 
     if (cfg.data) {
@@ -58,13 +65,30 @@ export function ProveedorDatos({ children }: { children: React.ReactNode }) {
     setPresupuesto((pre.data || []) as LineaPresupuesto[]);
     setCuotas((cuo.data || []) as Cuota[]);
     setFx((fxs.data || []) as Fx[]);
+    setCotizaciones((cot.data || []) as Cotizacion[]);
     setCargando(false);
   }, []);
 
   useEffect(() => { void recargar(); }, [recargar]);
 
+  // La serie viene ordenada por fecha, y con la cargada a mano primero
+  // cuando hay dos el mismo día, así que la última de la lista manda.
+  const tcRef = cotizaciones.length ? Number(cotizaciones[cotizaciones.length - 1].tc) : 0;
+
+  const tcDe = useCallback((fecha: string) => {
+    let val = 0;
+    for (const c of cotizaciones) {
+      if (c.fecha <= fecha) val = Number(c.tc);
+      else break;
+    }
+    return val || tcRef;
+  }, [cotizaciones, tcRef]);
+
   return (
-    <Ctx.Provider value={{ cargando, config, rubros, reglas, gastos, presupuesto, cuotas, fx, recargar }}>
+    <Ctx.Provider value={{
+      cargando, config, rubros, reglas, gastos, presupuesto, cuotas,
+      fx, cotizaciones, tcRef, tcDe, recargar,
+    }}>
       {children}
     </Ctx.Provider>
   );
@@ -93,9 +117,9 @@ export type ResumenRubro = {
 
 export function calcularPanel(
   rubros: Rubro[], gastos: Gasto[], presupuesto: LineaPresupuesto[], cuotas: Cuota[],
-  fx: Fx[], config: Config
+  tcRef: number, config: Config
 ) {
-  const tc = fx.length ? fx[fx.length - 1].tc : 0;
+  const tc = tcRef;
   const mapa = new Map<number | null, ResumenRubro>();
 
   const bucket = (id: number | null): ResumenRubro => {

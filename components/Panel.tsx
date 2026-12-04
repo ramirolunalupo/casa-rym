@@ -6,8 +6,8 @@ import { Curva, Donut } from './Graficos';
 import { ars, usd, usd1, PALETA } from '@/lib/formato';
 
 export default function Panel() {
-  const { rubros, gastos, presupuesto, cuotas, fx, config } = useDatos();
-  const d = calcularPanel(rubros, gastos, presupuesto, cuotas, fx, config);
+  const { rubros, gastos, presupuesto, cuotas, tcRef, config } = useDatos();
+  const d = calcularPanel(rubros, gastos, presupuesto, cuotas, tcRef, config);
   const t = d.total;
   const [verTodo, setVerTodo] = useState(false);
 

@@ -98,7 +98,7 @@ function Login() {
 }
 
 function App({ email }: { email: string }) {
-  const { cargando, config, fx, rubros } = useDatos();
+  const { cargando, config, tcRef, rubros } = useDatos();
   const [tab, setTab] = useState<string>('panel');
 
   const salir = useCallback(async () => {
@@ -125,7 +125,7 @@ function App({ email }: { email: string }) {
     );
   }
 
-  const ultimoTc = fx.length ? fx[fx.length - 1].tc : 0;
+  const ultimoTc = tcRef;
 
   return (
     <div className="wrap">

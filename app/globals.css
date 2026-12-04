@@ -132,7 +132,8 @@ svg{display:block;width:100%;height:auto}
 .mov-tit .d{overflow-wrap:anywhere}
 .mov-monto{text-align:right;white-space:nowrap;font-size:14px}
 .mov-sel{display:flex;gap:8px;margin-top:8px}
-.mov-sel select{padding:7px;font-size:13px}
+.mov-sel select,.mov-sel input{padding:7px;font-size:13px}
+.mov-sel .mov-tc{flex:0 0 92px;text-align:right}
 .barra-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 
 /* ---------- hoja de conciliación ---------- */
