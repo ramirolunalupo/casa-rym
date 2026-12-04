@@ -7,7 +7,66 @@ import { useAviso } from './Ui';
 import { Gasto, Rubro } from '@/lib/tipos';
 import { ars, usd } from '@/lib/formato';
 
+const num = (n: number) => Math.round(Number(n) || 0).toLocaleString('es-AR');
+
 type Modo = 'proveedor' | 'rubro';
+
+/** Una entrega: todo lo pagado el mismo día al mismo destino, en una sola línea. */
+type Entrega = {
+  clave: string;
+  fecha: string;
+  concepto: string;
+  contexto: string;
+  ars: number;        // lo entregado en pesos
+  usd: number;        // lo entregado en dólares
+  totalARS: number;   // valuación total en pesos
+  totalUSD: number;   // valuación total en dólares
+  tc: number;         // cambio efectivo de la entrega
+  gastos: Gasto[];
+  conciliada: boolean;
+};
+
+function agrupar(gastos: Gasto[], etiqueta: (g: Gasto) => string): Entrega[] {
+  const mapa = new Map<string, Entrega>();
+
+  gastos.forEach((g) => {
+    const ctx = etiqueta(g);
+    const k = `${g.fecha}|${ctx}|${g.tipo}`;
+    if (!mapa.has(k)) {
+      mapa.set(k, {
+        clave: k, fecha: g.fecha, concepto: '', contexto: ctx,
+        ars: 0, usd: 0, totalARS: 0, totalUSD: 0, tc: 0,
+        gastos: [], conciliada: true,
+      });
+    }
+    const e = mapa.get(k)!;
+    e.gastos.push(g);
+    if (g.moneda === 'ARS') e.ars += Number(g.monto);
+    else e.usd += Number(g.monto);
+    e.totalARS += Number(g.monto_ars);
+    e.totalUSD += Number(g.monto_usd);
+    if (!g.conciliado) e.conciliada = false;
+  });
+
+  return [...mapa.values()]
+    .map((e) => {
+      e.tc = e.totalUSD > 0 ? e.totalARS / e.totalUSD : 0;
+      // El concepto más informativo de la entrega, sin repetir
+      const vistos = new Set<string>();
+      const textos: string[] = [];
+      e.gastos.forEach((g) => {
+        const d = (g.detalle || '').trim();
+        if (!d) return;
+        const norm = d.toLowerCase();
+        if ([...vistos].some((v) => v.includes(norm) || norm.includes(v))) return;
+        vistos.add(norm);
+        textos.push(d);
+      });
+      e.concepto = textos.join(' · ');
+      return e;
+    })
+    .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0));
+}
 
 type Cuenta = {
   clave: string;
@@ -87,6 +146,17 @@ export default function Cuentas() {
     await recargar();
   };
 
+  const marcarVarios = async (gs: Gasto[], valor: boolean) => {
+    const ids = gs.filter((g) => g.conciliado !== valor).map((g) => g.id);
+    if (!ids.length) return;
+    const { error } = await supabase
+      .from('obra_gastos')
+      .update({ conciliado: valor, conciliado_at: valor ? new Date().toISOString() : null })
+      .in('id', ids);
+    if (error) { avisar(error.message, true); return; }
+    await recargar();
+  };
+
   const marcarTodos = async (c: Cuenta, valor: boolean) => {
     const ids = c.gastos.filter((g) => g.conciliado !== valor).map((g) => g.id);
     if (!ids.length) return;
@@ -108,6 +178,7 @@ export default function Cuentas() {
         rubros={rubros}
         onVolver={() => setAbierta(null)}
         onMarcar={marcar}
+        onMarcarVarios={marcarVarios}
         onMarcarTodos={marcarTodos}
       />
     );
@@ -170,7 +241,7 @@ export default function Cuentas() {
 }
 
 function Detalle({
-  cuenta, modo, proyecto, rubros, onVolver, onMarcar, onMarcarTodos,
+  cuenta, modo, proyecto, rubros, onVolver, onMarcar, onMarcarVarios, onMarcarTodos,
 }: {
   cuenta: Cuenta;
   modo: Modo;
@@ -178,8 +249,10 @@ function Detalle({
   rubros: Rubro[];
   onVolver: () => void;
   onMarcar: (g: Gasto, v: boolean) => void;
+  onMarcarVarios: (gs: Gasto[], v: boolean) => void;
   onMarcarTodos: (c: Cuenta, v: boolean) => void;
 }) {
+  const [desglosado, setDesglosado] = useState(false);
   const hoy = new Date().toLocaleDateString('es-AR');
   const todosTildados = cuenta.conciliados === cuenta.gastos.length;
   const faltaConciliar = cuenta.gastos
@@ -188,9 +261,13 @@ function Detalle({
 
   // Si toda la cuenta cae en un mismo rubro (o un mismo proveedor), va en el
   // encabezado y no se repite en cada fila.
-  const otros = cuenta.gastos.map((g) =>
-    modo === 'proveedor' ? nombreRubro(rubros, g.rubro_id) : (g.proveedor || '—'));
+  const etiqueta = (g: Gasto) =>
+    modo === 'proveedor' ? nombreRubro(rubros, g.rubro_id) : (g.proveedor || '—');
+  const otros = cuenta.gastos.map(etiqueta);
   const unico = otros.every((x) => x === otros[0]) ? otros[0] : null;
+
+  const entregas = agrupar(cuenta.gastos, etiqueta);
+  const agrupo = entregas.length < cuenta.gastos.length;
 
   return (
     <section className="pantalla hoja">
@@ -199,7 +276,14 @@ function Detalle({
         <button className="btn sec mini" onClick={() => onMarcarTodos(cuenta, !todosTildados)}>
           {todosTildados ? 'Destildar todos' : 'Tildar todos'}
         </button>
-        <button className="btn mini" onClick={() => window.print()}>Imprimir</button>
+        {agrupo && (
+          <button className="btn sec mini" onClick={() => setDesglosado(!desglosado)}>
+            {desglosado ? 'Agrupar por entrega' : 'Ver pago por pago'}
+          </button>
+        )}
+        <button className="btn mini imprimir" onClick={() => window.print()}>
+          Imprimir resumen
+        </button>
       </div>
 
       <div className="card hoja-card">
@@ -251,69 +335,94 @@ function Detalle({
               <th className="col-ok">OK</th>
               <th>Fecha</th>
               <th>Concepto</th>
-              <th className="n">Moneda</th>
-              <th className="n">Monto</th>
-              <th className="n">Cambio</th>
               <th className="n">Pesos</th>
               <th className="n">Dólares</th>
+              <th className="n">Cambio</th>
+              <th className="n">Total $</th>
+              <th className="n">Total US$</th>
             </tr>
           </thead>
           <tbody>
-            {cuenta.gastos.map((g) => (
-              <tr key={g.id} className={g.conciliado ? 'fila-ok' : undefined}>
-                <td className="col-ok">
-                  <input
-                    type="checkbox"
-                    checked={g.conciliado}
-                    onChange={(e) => onMarcar(g, e.target.checked)}
-                    aria-label={`Conciliar pago del ${g.fecha}`}
-                  />
-                </td>
-                <td className="nowrap">{g.fecha.split('-').reverse().join('/')}</td>
-                <td>
-                  {g.detalle || <span className="d">sin detalle</span>}
-                  <div className="d">
-                    {!unico && (
-                      <>{modo === 'proveedor' ? nombreRubro(rubros, g.rubro_id) : (g.proveedor || '—')} · </>
-                    )}
-                    {g.tipo}
-                    {g.medio_pago ? ` · ${g.medio_pago}` : ''}
-                  </div>
-                </td>
-                <td className="n">{g.moneda}</td>
-                <td className="n">
-                  {g.moneda === 'ARS'
-                    ? Number(g.monto).toLocaleString('es-AR', { maximumFractionDigits: 0 })
-                    : Number(g.monto).toLocaleString('es-AR', { maximumFractionDigits: 2 })}
-                </td>
-                <td className="n">{Number(g.tc).toLocaleString('es-AR', { maximumFractionDigits: 0 })}</td>
-                <td className="n">{Math.round(Number(g.monto_ars)).toLocaleString('es-AR')}</td>
-                <td className="n">{Math.round(Number(g.monto_usd)).toLocaleString('es-AR')}</td>
-              </tr>
-            ))}
+            {desglosado
+              ? cuenta.gastos.map((g) => (
+                <tr key={g.id} className={g.conciliado ? 'fila-ok' : undefined}>
+                  <td className="col-ok">
+                    <input
+                      type="checkbox" checked={g.conciliado}
+                      onChange={(e) => onMarcar(g, e.target.checked)}
+                      aria-label={`Conciliar pago del ${g.fecha}`}
+                    />
+                  </td>
+                  <td className="nowrap">{g.fecha.split('-').reverse().join('/')}</td>
+                  <td>
+                    {g.detalle || <span className="d">sin detalle</span>}
+                    <div className="d">
+                      {!unico && <>{etiqueta(g)} · </>}
+                      {g.tipo}{g.medio_pago ? ` · ${g.medio_pago}` : ''}
+                    </div>
+                  </td>
+                  <td className="n">{g.moneda === 'ARS' ? num(g.monto) : '—'}</td>
+                  <td className="n">{g.moneda === 'USD' ? num(g.monto) : '—'}</td>
+                  <td className="n">{num(g.tc)}</td>
+                  <td className="n">{num(g.monto_ars)}</td>
+                  <td className="n">{num(g.monto_usd)}</td>
+                </tr>
+              ))
+              : entregas.map((e) => (
+                <tr key={e.clave} className={e.conciliada ? 'fila-ok' : undefined}>
+                  <td className="col-ok">
+                    <input
+                      type="checkbox" checked={e.conciliada}
+                      onChange={(ev) => onMarcarVarios(e.gastos, ev.target.checked)}
+                      aria-label={`Conciliar entrega del ${e.fecha}`}
+                    />
+                  </td>
+                  <td className="nowrap">{e.fecha.split('-').reverse().join('/')}</td>
+                  <td>
+                    {e.concepto || <span className="d">sin detalle</span>}
+                    <div className="d">
+                      {!unico && <>{e.contexto} · </>}
+                      {e.gastos[0].tipo}
+                      {e.gastos.length > 1 && ` · ${e.gastos.length} pagos`}
+                    </div>
+                  </td>
+                  <td className="n">{e.ars > 0 ? num(e.ars) : '—'}</td>
+                  <td className="n">{e.usd > 0 ? num(e.usd) : '—'}</td>
+                  <td className="n">{num(e.tc)}</td>
+                  <td className="n">{num(e.totalARS)}</td>
+                  <td className="n">{num(e.totalUSD)}</td>
+                </tr>
+              ))}
           </tbody>
           <tfoot>
             <tr>
               <td className="col-ok" />
-              <td colSpan={3}>Total</td>
-              <td className="n">{cuenta.ars > 0 ? Math.round(cuenta.ars).toLocaleString('es-AR') : ''}</td>
-              <td className="n" />
+              <td colSpan={2}>Total</td>
+              <td className="n">{cuenta.ars > 0 ? num(cuenta.ars) : '—'}</td>
+              <td className="n">{cuenta.usd > 0 ? num(cuenta.usd) : '—'}</td>
               <td className="n">
-                {Math.round(cuenta.gastos.reduce((a, g) => a + Number(g.monto_ars), 0)).toLocaleString('es-AR')}
+                {cuenta.totalUSD > 0
+                  ? num(cuenta.gastos.reduce((a, g) => a + Number(g.monto_ars), 0) / cuenta.totalUSD)
+                  : '—'}
               </td>
-              <td className="n">{Math.round(cuenta.totalUSD).toLocaleString('es-AR')}</td>
+              <td className="n">
+                {num(cuenta.gastos.reduce((a, g) => a + Number(g.monto_ars), 0))}
+              </td>
+              <td className="n">{num(cuenta.totalUSD)}</td>
             </tr>
           </tfoot>
         </table>
 
         <div className="hoja-pie">
           <div>
-            Conciliados {cuenta.conciliados} de {cuenta.gastos.length} pagos.
+            Conciliados {cuenta.conciliados} de {cuenta.gastos.length} pagos
+            {!desglosado && agrupo && ` en ${entregas.length} entregas`}.
             {faltaConciliar > 0 && <> Falta revisar {usd(faltaConciliar)}.</>}
           </div>
           <div className="d">
-            Cada pago está valuado al tipo de cambio de la operación con la que se fondeó.
-            Los importes en dólares quedan congelados a esa fecha.
+            Cada entrega está valuada al tipo de cambio de la operación con la que se fondeó.
+            Cuando una entrega combina pesos y dólares, el cambio que figura es el promedio
+            de esa entrega. Los importes en dólares quedan congelados a la fecha del pago.
           </div>
           <div className="firmas">
             <span>Firma {cuenta.nombre}</span>

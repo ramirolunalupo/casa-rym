@@ -136,7 +136,8 @@ svg{display:block;width:100%;height:auto}
 .barra-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 
 /* ---------- hoja de conciliación ---------- */
-.acciones-hoja{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.acciones-hoja{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.acciones-hoja .imprimir{margin-left:auto;padding:8px 16px;font-size:14px}
 .hoja-card{padding:20px 18px}
 
 .hoja-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;
