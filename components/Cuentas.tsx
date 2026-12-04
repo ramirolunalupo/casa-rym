@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDatos, nombreRubro } from './Datos';
-import { useAviso } from './Ui';
+import { Modal, useAviso } from './Ui';
 import { Gasto, Rubro } from '@/lib/tipos';
 import { ars, usd } from '@/lib/formato';
 
@@ -146,6 +146,27 @@ export default function Cuentas() {
     await recargar();
   };
 
+  /**
+   * Fija el total en pesos de una entrega. El proveedor pide un número redondo
+   * y parte se paga en dólares, así que el cambio sale de ahí:
+   * tc = (total − pesos) / dólares.
+   */
+  const fijarTotal = async (e: Entrega, totalARS: number) => {
+    if (e.usd <= 0) { avisar('Esa entrega no tiene dólares para ajustar.', true); return; }
+    const tc = (totalARS - e.ars) / e.usd;
+    if (!(tc > 0)) {
+      avisar('Con ese total el cambio daría cero o negativo. Revisá el número.', true);
+      return;
+    }
+    const { error } = await supabase
+      .from('obra_gastos')
+      .update({ tc: Math.round(tc * 10000) / 10000, updated_at: new Date().toISOString() })
+      .in('id', e.gastos.map((g) => g.id));
+    if (error) { avisar(error.message, true); return; }
+    avisar(`Total ${ars(totalARS)} · cambio ${ars(tc)}`);
+    await recargar();
+  };
+
   const marcarVarios = async (gs: Gasto[], valor: boolean) => {
     const ids = gs.filter((g) => g.conciliado !== valor).map((g) => g.id);
     if (!ids.length) return;
@@ -180,6 +201,7 @@ export default function Cuentas() {
         onMarcar={marcar}
         onMarcarVarios={marcarVarios}
         onMarcarTodos={marcarTodos}
+        onFijarTotal={fijarTotal}
       />
     );
   }
@@ -242,6 +264,7 @@ export default function Cuentas() {
 
 function Detalle({
   cuenta, modo, proyecto, rubros, onVolver, onMarcar, onMarcarVarios, onMarcarTodos,
+  onFijarTotal,
 }: {
   cuenta: Cuenta;
   modo: Modo;
@@ -251,8 +274,10 @@ function Detalle({
   onMarcar: (g: Gasto, v: boolean) => void;
   onMarcarVarios: (gs: Gasto[], v: boolean) => void;
   onMarcarTodos: (c: Cuenta, v: boolean) => void;
+  onFijarTotal: (e: Entrega, total: number) => void;
 }) {
   const [desglosado, setDesglosado] = useState(false);
+  const [ajustando, setAjustando] = useState<Entrega | null>(null);
   const hoy = new Date().toLocaleDateString('es-AR');
   const todosTildados = cuenta.conciliados === cuenta.gastos.length;
   const faltaConciliar = cuenta.gastos
@@ -389,7 +414,17 @@ function Detalle({
                   <td className="n">{e.ars > 0 ? num(e.ars) : '—'}</td>
                   <td className="n">{e.usd > 0 ? num(e.usd) : '—'}</td>
                   <td className="n">{num(e.tc)}</td>
-                  <td className="n">{num(e.totalARS)}</td>
+                  <td className="n">
+                    {e.usd > 0 ? (
+                      <button
+                        className="ajustable"
+                        onClick={() => setAjustando(e)}
+                        title="Fijar el total acordado en pesos"
+                      >
+                        {num(e.totalARS)}
+                      </button>
+                    ) : num(e.totalARS)}
+                  </td>
                   <td className="n">{num(e.totalUSD)}</td>
                 </tr>
               ))}
@@ -430,6 +465,52 @@ function Detalle({
           </div>
         </div>
       </div>
+
+      {ajustando && (
+        <AjustarTotal
+          entrega={ajustando}
+          onCerrar={() => setAjustando(null)}
+          onGuardar={(total) => { onFijarTotal(ajustando, total); setAjustando(null); }}
+        />
+      )}
     </section>
+  );
+}
+
+function AjustarTotal({
+  entrega, onCerrar, onGuardar,
+}: {
+  entrega: Entrega;
+  onCerrar: () => void;
+  onGuardar: (total: number) => void;
+}) {
+  const [valor, setValor] = useState(String(Math.round(entrega.totalARS)));
+  const total = parseFloat(valor) || 0;
+  const tc = entrega.usd > 0 ? (total - entrega.ars) / entrega.usd : 0;
+
+  return (
+    <Modal
+      titulo="Total acordado de la entrega"
+      onCerrar={onCerrar}
+      onGuardar={() => onGuardar(total)}
+    >
+      <div className="hint">
+        Entrega del {entrega.fecha.split('-').reverse().join('/')}:
+        {' '}{ars(entrega.ars)} en pesos y {usd(entrega.usd)} en dólares.
+        Escribí el total redondo que acordaron y el cambio sale de ahí.
+      </div>
+
+      <label>Total en pesos</label>
+      <input
+        type="number" step="1000" value={valor} autoFocus
+        onChange={(ev) => setValor(ev.target.value)}
+      />
+
+      <div className={tc > 0 ? 'conv' : 'conv malo'}>
+        {tc > 0
+          ? <>Los {usd(entrega.usd)} quedan a {ars(tc)} · total {usd(entrega.ars / tc + entrega.usd)}</>
+          : 'Con ese total el cambio daría cero o negativo.'}
+      </div>
+    </Modal>
   );
 }

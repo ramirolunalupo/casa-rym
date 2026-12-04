@@ -163,6 +163,11 @@ svg{display:block;width:100%;height:auto}
 .tabla-hoja tr.fila-ok td:nth-child(3){text-decoration:line-through;text-decoration-color:var(--linea)}
 .tabla-hoja tfoot td{border-top:1.5px solid var(--tinta);border-bottom:0;font-weight:650;padding-top:9px}
 
+.ajustable{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;
+  border-bottom:1px dashed var(--linea)}
+.ajustable:hover{border-bottom-color:var(--verde);color:var(--verde)}
+.conv.malo{background:var(--rojo-suave);color:var(--rojo)}
+
 .hoja-pie{margin-top:16px;font-size:12px;color:var(--tinta)}
 .hoja-pie .d{color:var(--gris);margin-top:4px;max-width:62ch}
 .firmas{display:flex;gap:40px;margin-top:38px;flex-wrap:wrap}
@@ -184,6 +189,7 @@ svg{display:block;width:100%;height:auto}
   .tabla-hoja tr.fila-ok{color:inherit}
   .tabla-hoja tr.fila-ok td:nth-child(3){text-decoration:none}
   .tabla-hoja tr{break-inside:avoid}
+  .ajustable{border-bottom:0;color:inherit}
   thead{display:table-header-group}
   tfoot{display:table-footer-group}
   .hoja-pie{break-inside:avoid}
