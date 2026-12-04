@@ -9,6 +9,7 @@ import Panel from '@/components/Panel';
 import Luca from '@/components/Luca';
 import Gastos from '@/components/Gastos';
 import Cuotas from '@/components/Cuotas';
+import Cuentas from '@/components/Cuentas';
 import Presupuesto from '@/components/Presupuesto';
 import Faltantes from '@/components/Faltantes';
 import Cambio from '@/components/Cambio';
@@ -19,6 +20,7 @@ const TABS = [
   ['panel', 'Panel'],
   ['luca', 'LUCA'],
   ['gastos', 'Gastos'],
+  ['cuentas', 'Cuentas'],
   ['cuotas', 'Cuotas'],
   ['presupuesto', 'Presupuesto'],
   ['faltantes', 'Faltantes'],
@@ -147,6 +149,7 @@ function App({ email }: { email: string }) {
       {tab === 'panel' && <Panel />}
       {tab === 'luca' && <Luca />}
       {tab === 'gastos' && <Gastos />}
+      {tab === 'cuentas' && <Cuentas />}
       {tab === 'cuotas' && <Cuotas />}
       {tab === 'presupuesto' && <Presupuesto />}
       {tab === 'faltantes' && <Faltantes />}

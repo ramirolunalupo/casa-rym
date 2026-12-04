@@ -135,6 +135,59 @@ svg{display:block;width:100%;height:auto}
 .mov-sel select{padding:7px;font-size:13px}
 .barra-acciones{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 
+/* ---------- hoja de conciliación ---------- */
+.acciones-hoja{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.hoja-card{padding:20px 18px}
+
+.hoja-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;
+  padding-bottom:14px;border-bottom:2px solid var(--tinta);flex-wrap:wrap}
+.hoja-kicker{font-size:11px;color:var(--gris);letter-spacing:.02em}
+.hoja-titulo{font-size:22px;margin:2px 0 0;font-weight:650;letter-spacing:-.02em;display:block}
+.hoja-meta{font-size:12px;color:var(--gris);margin-top:3px}
+.hoja-total{text-align:right}
+.hoja-total-lbl{font-size:11px;color:var(--gris)}
+.hoja-total-val{font-size:26px;font-weight:650;letter-spacing:-.02em}
+
+.hoja-sumario{display:flex;flex-wrap:wrap;gap:10px 28px;padding:14px 0;border-bottom:1px solid var(--linea)}
+.hoja-sumario > div{display:flex;flex-direction:column;gap:1px}
+.hoja-sumario .d{font-size:11px;color:var(--gris)}
+.hoja-sumario b{font-size:15px;font-weight:600}
+
+.tabla-hoja{margin-top:14px;font-size:12.5px}
+.tabla-hoja th{padding:7px 6px;border-bottom:1.5px solid var(--linea)}
+.tabla-hoja td{padding:8px 6px;vertical-align:top}
+.tabla-hoja td.nowrap{white-space:nowrap}
+.tabla-hoja .col-ok{width:32px;text-align:center}
+.tabla-hoja tr.fila-ok{color:var(--gris)}
+.tabla-hoja tr.fila-ok td:nth-child(3){text-decoration:line-through;text-decoration-color:var(--linea)}
+.tabla-hoja tfoot td{border-top:1.5px solid var(--tinta);border-bottom:0;font-weight:650;padding-top:9px}
+
+.hoja-pie{margin-top:16px;font-size:12px;color:var(--tinta)}
+.hoja-pie .d{color:var(--gris);margin-top:4px;max-width:62ch}
+.firmas{display:flex;gap:40px;margin-top:38px;flex-wrap:wrap}
+.firmas span{flex:1;min-width:180px;border-top:1px solid var(--tinta);padding-top:5px;
+  font-size:11px;color:var(--gris)}
+
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff;font-size:11.5px}
+  .wrap{max-width:none;padding:0}
+  header.top,nav.tabs,.no-print,.aviso,.modal{display:none !important}
+  .pantalla{padding-top:0}
+  .card,.hoja-card{border:0;padding:0;margin:0;border-radius:0;box-shadow:none}
+  .tabla-hoja{font-size:10.5px}
+  .tabla-hoja .col-ok input{appearance:none;width:12px;height:12px;border:1px solid #777;
+    border-radius:2px;display:inline-block;position:relative;vertical-align:middle}
+  .tabla-hoja .col-ok input:checked::after{content:"✓";position:absolute;inset:0;
+    font-size:11px;line-height:12px;text-align:center;color:#000;font-weight:700}
+  .tabla-hoja tr.fila-ok{color:inherit}
+  .tabla-hoja tr.fila-ok td:nth-child(3){text-decoration:none}
+  .tabla-hoja tr{break-inside:avoid}
+  thead{display:table-header-group}
+  tfoot{display:table-footer-group}
+  .hoja-pie{break-inside:avoid}
+}
+
 .modal{position:fixed;inset:0;background:rgba(22,33,30,.5);display:flex;z-index:30;
        align-items:flex-end;justify-content:center}
 .modal-box{background:#fff;width:100%;max-width:520px;max-height:92vh;overflow:auto;

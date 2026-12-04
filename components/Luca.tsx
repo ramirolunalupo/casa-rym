@@ -75,10 +75,9 @@ export default function Luca() {
       fecha: x.fecha,
       rubro_id: x.rubro_id,
       tipo: x.tipo || 'Otros',
-      proveedor: x.palabra
-        ? x.palabra.replace(/\b\w/g, (c) => c.toUpperCase())
-        : /^(caja|transito|banco rami|billetera rami|cocos rami)/i.test(x.contraparte)
-          ? null : x.contraparte,
+      proveedor: x.proveedor_sugerido
+        || (/^(caja|transito|banco rami|billetera rami|cocos rami)/i.test(x.contraparte)
+          ? null : x.contraparte),
       detalle: x.detalle || null,
       moneda: x.moneda,
       monto: x.monto,
@@ -97,12 +96,15 @@ export default function Luca() {
     await recargar();
   };
 
-  const guardarRegla = async (palabra: string, rubroId: number, tipo: string) => {
+  const guardarRegla = async (palabra: string, rubroId: number, tipo: string, prov: string) => {
     const limpia = palabra.trim().toLowerCase();
     if (!limpia || !rubroId) { avisar('Falta la palabra o el rubro.', true); return; }
     const { error } = await supabase
       .from('obra_reglas')
-      .upsert({ palabra: limpia, rubro_id: rubroId, tipo }, { onConflict: 'palabra' });
+      .upsert(
+        { palabra: limpia, rubro_id: rubroId, tipo, proveedor: prov.trim() || null },
+        { onConflict: 'palabra' }
+      );
     if (error) { avisar(error.message, true); return; }
     avisar('Regla guardada');
     await recargar();
@@ -178,9 +180,7 @@ export default function Luca() {
                   <div className="mov-tit">
                     <div className="t">
                       {fechaCorta(m.fecha)} ·{' '}
-                      {m.palabra
-                        ? m.palabra.replace(/\b\w/g, (c) => c.toUpperCase())
-                        : m.contraparte || 'sin proveedor'}
+                      {m.proveedor_sugerido || m.contraparte || 'sin proveedor'}
                     </div>
                     <div className="d">{recortar(m.detalle, 90) || 'sin detalle'}</div>
                   </div>
@@ -250,14 +250,15 @@ function Reglas({
   rubros, reglas, tipos, onGuardar, onBorrar,
 }: {
   rubros: { id: number; nombre: string }[];
-  reglas: { id: number; palabra: string; rubro_id: number; tipo: string }[];
+  reglas: { id: number; palabra: string; rubro_id: number; tipo: string; proveedor: string | null }[];
   tipos: string[];
-  onGuardar: (palabra: string, rubroId: number, tipo: string) => void;
+  onGuardar: (palabra: string, rubroId: number, tipo: string, prov: string) => void;
   onBorrar: (id: number) => void;
 }) {
   const [palabra, setPalabra] = useState('');
   const [rubroId, setRubroId] = useState('');
   const [tipo, setTipo] = useState(tipos[0] || 'Materiales');
+  const [prov, setProv] = useState('');
 
   return (
     <div className="card">
@@ -265,10 +266,20 @@ function Reglas({
       <div className="hint">
         Se busca dentro del detalle y la contraparte. Gana la palabra más larga que coincida.
       </div>
-      <input
-        type="text" value={palabra} placeholder="Ej. castellani"
-        onChange={(e) => setPalabra(e.target.value)} style={{ marginTop: 10 }}
-      />
+      <div className="fila" style={{ marginTop: 10 }}>
+        <div>
+          <input
+            type="text" value={palabra} placeholder="Palabra: ej. castellani"
+            onChange={(e) => setPalabra(e.target.value)}
+          />
+        </div>
+        <div>
+          <input
+            type="text" value={prov} placeholder="Proveedor: ej. Castellani"
+            onChange={(e) => setProv(e.target.value)}
+          />
+        </div>
+      </div>
       <div className="fila" style={{ marginTop: 8 }}>
         <div>
           <select value={rubroId} onChange={(e) => setRubroId(e.target.value)}>
@@ -284,7 +295,10 @@ function Reglas({
       </div>
       <button
         className="btn sec"
-        onClick={() => { onGuardar(palabra, Number(rubroId), tipo); setPalabra(''); }}
+        onClick={() => {
+          onGuardar(palabra, Number(rubroId), tipo, prov);
+          setPalabra(''); setProv('');
+        }}
       >
         Guardar regla
       </button>
@@ -295,13 +309,15 @@ function Reglas({
         ) : (
           <table>
             <tbody>
-              <tr><th>Palabra</th><th>Rubro</th><th /></tr>
+              <tr><th>Palabra</th><th>Va a</th><th /></tr>
               {[...reglas].sort((a, b) => a.palabra.localeCompare(b.palabra)).map((r) => (
                 <tr key={r.id}>
                   <td>{r.palabra}</td>
                   <td>
                     {rubros.find((x) => x.id === r.rubro_id)?.nombre || '—'}
-                    <div className="d">{r.tipo}</div>
+                    <div className="d">
+                      {r.tipo}{r.proveedor ? ` · ${r.proveedor}` : ''}
+                    </div>
                   </td>
                   <td className="n">
                     <button className="btn sec mini" onClick={() => onBorrar(r.id)}>Quitar</button>

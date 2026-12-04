@@ -2,7 +2,13 @@ export type Moneda = 'ARS' | 'USD';
 
 export type Rubro = { id: number; nombre: string; activo: boolean; orden: number };
 
-export type Regla = { id: number; palabra: string; rubro_id: number; tipo: string };
+export type Regla = {
+  id: number;
+  palabra: string;
+  rubro_id: number;
+  tipo: string;
+  proveedor: string | null;
+};
 
 export type Fx = {
   id_operacion: string;
@@ -29,6 +35,7 @@ export type Gasto = {
   medio_pago: string | null;
   luca_id: number | null;
   cuota_id: number | null;
+  conciliado: boolean;
 };
 
 export type LineaPresupuesto = {
@@ -67,6 +74,7 @@ export type Pendiente = {
   rubro_id: number | null;
   tipo: string | null;
   palabra: string | null;
+  proveedor_sugerido: string | null;
   tc: number | null;
   fx_op: string | null;
 };
