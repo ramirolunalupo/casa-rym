@@ -24,6 +24,8 @@ type Entrega = {
   tc: number;         // cambio efectivo de la entrega
   gastos: Gasto[];
   conciliada: boolean;
+  /** true si las patas de la entrega no comparten el mismo cambio */
+  tcMezclado: boolean;
 };
 
 function agrupar(gastos: Gasto[], etiqueta: (g: Gasto) => string): Entrega[] {
@@ -36,7 +38,7 @@ function agrupar(gastos: Gasto[], etiqueta: (g: Gasto) => string): Entrega[] {
       mapa.set(k, {
         clave: k, fecha: g.fecha, concepto: '', contexto: ctx,
         ars: 0, usd: 0, totalARS: 0, totalUSD: 0, tc: 0,
-        gastos: [], conciliada: true,
+        gastos: [], conciliada: true, tcMezclado: false,
       });
     }
     const e = mapa.get(k)!;
@@ -51,6 +53,9 @@ function agrupar(gastos: Gasto[], etiqueta: (g: Gasto) => string): Entrega[] {
   return [...mapa.values()]
     .map((e) => {
       e.tc = e.totalUSD > 0 ? e.totalARS / e.totalUSD : 0;
+      e.tcMezclado = e.gastos.length > 1
+        && e.usd > 0
+        && new Set(e.gastos.map((g) => Math.round(Number(g.tc) * 100))).size > 1;
       // El concepto más informativo de la entrega, sin repetir
       const vistos = new Set<string>();
       const textos: string[] = [];
@@ -409,6 +414,9 @@ function Detalle({
                       {!unico && <>{e.contexto} · </>}
                       {e.gastos[0].tipo}
                       {e.gastos.length > 1 && ` · ${e.gastos.length} pagos`}
+                      {e.tcMezclado && (
+                        <> · <span className="neg">dos tasas distintas</span></>
+                      )}
                     </div>
                   </td>
                   <td className="n">{e.ars > 0 ? num(e.ars) : '—'}</td>

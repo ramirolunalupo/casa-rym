@@ -200,7 +200,7 @@ function EditarGasto({
   onListo: (msg: string) => void;
   onError: (msg: string) => void;
 }) {
-  const { rubros, config, fx } = useDatos();
+  const { rubros, config, fx, gastos } = useDatos();
   const [f, setF] = useState({
     fecha: gasto.fecha,
     rubro_id: gasto.rubro_id ? String(gasto.rubro_id) : '',
@@ -214,6 +214,24 @@ function EditarGasto({
     tc: String(gasto.tc),
   });
   const [ocupado, setOcupado] = useState(false);
+  const [aplicarAEntrega, setAplicarAEntrega] = useState(true);
+
+  // Los demás movimientos de la misma entrega: mismo día, mismo destino.
+  // Si no comparten el cambio, el total de la entrega no cierra.
+  const hermanos = gastos.filter((g) =>
+    g.id !== gasto.id
+    && g.fecha === gasto.fecha
+    && g.rubro_id === gasto.rubro_id
+    && g.tipo === gasto.tipo
+    && (g.proveedor || '') === (gasto.proveedor || ''));
+
+  const tcNuevo = parseFloat(f.tc) || gasto.tc;
+  const cambioElTc = Math.abs(tcNuevo - Number(gasto.tc)) > 0.0001;
+  const hermanosADesfasar = hermanos.filter((g) => Math.abs(Number(g.tc) - tcNuevo) > 0.0001);
+
+  // Cómo quedaría el total de la entrega con el cambio nuevo en todas las patas
+  const totalConNuevoTc = [{ ...gasto, moneda: f.moneda, monto: parseFloat(f.monto) || 0 }, ...hermanos]
+    .reduce((a, g) => a + (g.moneda === 'ARS' ? Number(g.monto) : Number(g.monto) * tcNuevo), 0);
 
   const guardar = async () => {
     setOcupado(true);
@@ -223,16 +241,30 @@ function EditarGasto({
       tipo: f.tipo,
       moneda: f.moneda,
       monto: parseFloat(f.monto) || 0,
-      tc: parseFloat(f.tc) || gasto.tc,
+      tc: tcNuevo,
       fx_op: f.fx_op || null,
       proveedor: f.proveedor || null,
       detalle: f.detalle || null,
       medio_pago: f.medio_pago || null,
       updated_at: new Date().toISOString(),
     }).eq('id', gasto.id);
+
+    if (error) { setOcupado(false); onError(error.message); return; }
+
+    // Mismo cambio para toda la entrega, si corresponde
+    if (cambioElTc && aplicarAEntrega && hermanosADesfasar.length) {
+      const { error: e2 } = await supabase.from('obra_gastos')
+        .update({ tc: tcNuevo, updated_at: new Date().toISOString() })
+        .in('id', hermanosADesfasar.map((g) => g.id));
+      if (e2) { setOcupado(false); onError(e2.message); return; }
+    }
+
     setOcupado(false);
-    if (error) { onError(error.message); return; }
-    onListo('Gasto actualizado');
+    onListo(
+      cambioElTc && aplicarAEntrega && hermanosADesfasar.length
+        ? `Cambio aplicado a los ${hermanosADesfasar.length + 1} movimientos del día`
+        : 'Gasto actualizado'
+    );
   };
 
   const borrar = async () => {
@@ -307,6 +339,25 @@ function EditarGasto({
           </select>
         </div>
       </div>
+
+      {cambioElTc && hermanosADesfasar.length > 0 && (
+        <div className={aplicarAEntrega ? 'conv' : 'conv malo'}>
+          <label className="linea-check">
+            <input
+              type="checkbox" checked={aplicarAEntrega}
+              onChange={(e) => setAplicarAEntrega(e.target.checked)}
+            />
+            <span>
+              Aplicar el cambio a los {hermanosADesfasar.length + 1} movimientos de ese día
+            </span>
+          </label>
+          <div className="hint" style={{ marginTop: 4 }}>
+            {aplicarAEntrega
+              ? `Total de la entrega: ${ars(totalConNuevoTc)}`
+              : 'Si no, la entrega queda con dos tasas y el total no va a cerrar.'}
+          </div>
+        </div>
+      )}
 
       <label>Proveedor</label>
       <input type="text" value={f.proveedor} onChange={(e) => setF({ ...f, proveedor: e.target.value })} />
