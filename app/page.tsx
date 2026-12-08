@@ -14,10 +14,12 @@ import Presupuesto from '@/components/Presupuesto';
 import Faltantes from '@/components/Faltantes';
 import Cambio from '@/components/Cambio';
 import Ajustes from '@/components/Ajustes';
+import Avance from '@/components/Avance';
 import { ars } from '@/lib/formato';
 
 const TABS = [
   ['panel', 'Panel'],
+  ['avance', 'Avance'],
   ['luca', 'LUCA'],
   ['gastos', 'Gastos'],
   ['cuentas', 'Cuentas'],
@@ -147,6 +149,7 @@ function App({ email }: { email: string }) {
       </nav>
 
       {tab === 'panel' && <Panel />}
+      {tab === 'avance' && <Avance email={email} />}
       {tab === 'luca' && <Luca />}
       {tab === 'gastos' && <Gastos />}
       {tab === 'cuentas' && <Cuentas />}
